@@ -4,6 +4,7 @@ import {
   $, $$, uid, num, round, sum, avg, groupBy, uniq, escapeHtml, dayKey, parseDay, addDays, startOfWeek,
   daysBetween, fmtDate, fmtDateShort, epley, setVolume, card, statCard, toast, modal, confirmDialog,
   lineChart, barChart, donut, sparkline, MUSCLE_GROUPS, seedExercises, COLLECTIONS,
+  liveActivity,
 } from './core.js';
 import './views2.js';
 
@@ -173,7 +174,7 @@ const pct = (cur, prev) => (prev ? ((cur - prev) / prev) * 100 : null);
 /* ------------------------------------------------------------------ dashboard */
 async function viewDashboard() {
   const [workouts, sets, activity, nutrition, sleep, body, health, settings] = await Promise.all([
-    allWorkouts(), allSets(), store.all('daily_activity'), store.all('nutrition_entries'),
+    allWorkouts(), allSets(), liveActivity(), store.all('nutrition_entries'),
     store.all('sleep_records'), store.all('body_measurements'), store.all('health_records'), store.get('settings', 'app'),
   ]);
   const days = state.range === 'day' ? 1 : state.range === 'week' ? 7 : state.range === 'month' ? 30 : 365;

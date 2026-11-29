@@ -42,5 +42,20 @@ const hc = await import('../public/js/hc.js');
   eq('hc kcal converts cal->kcal', r.kcal, 200);
   eq('hc other source noted', r.others, ['com.sec.android.app.shealth']);
 }
+
+{
+  const d = '2026-11-28';
+  await core.store.put('daily_activity', { id: 'man1', date: d, steps: 1234, active_energy_kcal: 99, source: 'manual' });
+  const recs = [{ type:'Steps', startTime: d+'T08:00:00.000Z', count: 5000, metadata:{id:'s1',dataOrigin:'com.google.android.apps.fitness'} }];
+  globalThis.window.Capacitor = { isNativePlatform: () => true, registerPlugin: () => ({
+    checkAvailability: async () => ({ availability: 'Available' }), checkHealthPermissions: async () => ({ hasAllPermissions: true }),
+    readRecords: async ({ type }) => ({ records: type === 'Steps' ? recs : [] }) }) };
+  const r1 = await hc.syncHC({ days: 365 }); const r2 = await hc.syncHC({ days: 365 });
+  const all = await core.store.all('daily_activity'); const live = await core.liveActivity();
+  const man = all.find((x) => x.id === 'man1');
+  eq('sync ok twice', [r1.ok, r2.ok], [true, true]);
+  eq('manual original kept intact', [man.steps, man.active_energy_kcal, man.superseded_by], [1234, 99, 'hc_' + d]);
+  eq('totals count device row only, once', live.filter((x) => x.date === d).map((x) => x.steps), [5000]);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

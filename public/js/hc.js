@@ -86,9 +86,10 @@ export async function syncHC({ days = 14, ask = false } = {}) {
         source: 'Health Connect: ' + [a.stepsSource && originLabel(a.stepsSource), a.kcalSource && a.kcalSource !== a.stepsSource && originLabel(a.kcalSource)].filter(Boolean).join(' + '),
         other_sources: a.others.map(originLabel),
       }, { queue: true });
-      // manual rows for a day that has device data would double count, so hide them behind the device total
-      for (const m of existing.filter((r) => r.date === date && r.id !== 'hc_' + date && r.source === 'manual')) {
-        await store.put('daily_activity', { ...m, superseded_by: 'hc_' + date, steps: 0, active_energy_kcal: 0, distance_km: 0, active_minutes: 0, manual_backup: { steps: m.steps, kcal: m.active_energy_kcal, km: m.distance_km, min: m.active_minutes } });
+      // Manual rows for a day with device data are kept untouched (original values intact) and only
+      // marked superseded, so totals skip them and they can be restored.
+      for (const m of existing.filter((r) => r.date === date && r.id !== 'hc_' + date && !r.superseded_by)) {
+        await store.put('daily_activity', { ...m, superseded_by: 'hc_' + date });
       }
       n++;
     }

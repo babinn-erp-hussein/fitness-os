@@ -605,3 +605,6 @@ export function seedExercises() {
     instructions: '', is_custom: false,
   }));
 }
+
+/* daily_activity rows that count toward totals (superseded manual originals are kept but excluded) */
+export const liveActivity = async () => (await store.all('daily_activity')).filter((r) => !r.superseded_by);

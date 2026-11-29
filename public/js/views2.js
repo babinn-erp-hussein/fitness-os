@@ -3,6 +3,7 @@ import {
   state, t, store, route, navigate, render, $, $$, uid, num, round, sum, avg, groupBy, escapeHtml,
   dayKey, parseDay, addDays, startOfWeek, daysBetween, fmtDate, fmtDateShort, epley, setVolume,
   card, statCard, toast, modal, confirmDialog, lineChart, barChart, donut, MUSCLE_GROUPS,
+  liveActivity,
 } from './core.js';
 import { hcSupported, syncHC } from './hc.js';
 
@@ -90,7 +91,7 @@ function openMealForm() {
 
 /* ============================================================ ACTIVITY */
 async function viewActivity() {
-  const rows = (await store.all('daily_activity')).filter((r) => !r.superseded_by).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const rows = (await liveActivity()).sort((a, b) => (a.date < b.date ? 1 : -1));
   const recent = last(rows, 14).reverse();
   const t0 = rows.find((r) => r.date === today()) || {};
   const hcBar = hcSupported() ? `<div class="card" style="margin-bottom:14px"><div class="row"><div><b>Health Connect</b><div class="muted small" id="hc-status">${state.lang === 'ar' ? 'الخطوات والسعرات من تليفونك' : 'Steps and active calories from your phone'}${localStorage.getItem('fos_hc_last') ? ' · ' + new Date(+localStorage.getItem('fos_hc_last')).toLocaleString() : ''}</div></div><span class="spacer"></span><button class="btn primary small" id="hc-sync">${state.lang === 'ar' ? 'مزامنة الآن' : 'Sync now'}</button></div></div>` : '';
@@ -118,7 +119,10 @@ function openActivityForm() {
     <div class="grid cols-3">${field('Distance km', `<input id="a-km" type="number" step="0.1"/>`)}${field('Active min', `<input id="a-active" type="number"/>`)}${field('Active kcal', `<input id="a-kcal" type="number"/>`)}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-close>${t('common.cancel')}</button><button class="btn primary" id="save-act">${t('common.save')}</button></div>`, {
     onMount: (root, close) => root.querySelector('#save-act').addEventListener('click', async () => {
+      const dsel = root.querySelector('#a-date').value;
+      const hasHc = (await store.all('daily_activity')).some((r) => r.id === 'hc_' + dsel);
       await store.put('daily_activity', {
+        superseded_by: hasHc ? 'hc_' + dsel : undefined,
         id: uid('act'), date: root.querySelector('#a-date').value, steps: +root.querySelector('#a-steps').value || 0,
         distance_km: +root.querySelector('#a-km').value || 0, active_minutes: +root.querySelector('#a-active').value || 0,
         active_energy_kcal: +root.querySelector('#a-kcal').value || 0, source: 'manual',
@@ -369,7 +373,7 @@ async function answer(question) {
   const q = question.toLowerCase();
   const [workouts, sets, exercises, nutrition, activity, sleep, health, body] = await Promise.all([
     store.all('workouts'), store.all('workout_sets'), store.all('exercises'), store.all('nutrition_entries'),
-    store.all('daily_activity'), store.all('sleep_records'), store.all('health_records'), store.all('body_measurements'),
+    liveActivity(), store.all('sleep_records'), store.all('health_records'), store.all('body_measurements'),
   ]);
   const wById = Object.fromEntries(workouts.map((w) => [w.id, w]));
   const exById = Object.fromEntries(exercises.map((e) => [e.id, e]));
@@ -453,7 +457,7 @@ async function askAI(question) {
 /* ============================================================ GOALS */
 async function viewGoals() {
   const goals = await store.all('goals');
-  const [workouts, activity, nutrition, sleep] = await Promise.all([store.all('workouts'), store.all('daily_activity'), store.all('nutrition_entries'), store.all('sleep_records')]);
+  const [workouts, activity, nutrition, sleep] = await Promise.all([store.all('workouts'), liveActivity(), store.all('nutrition_entries'), store.all('sleep_records')]);
   const progressFor = (g) => {
     const from = dayKey(addDays(new Date(), -29));
     if (g.metric === 'workouts_week') return { cur: workouts.filter((w) => w.date >= dayKey(startOfWeek(new Date()))).length, target: g.target };
@@ -505,7 +509,7 @@ async function viewReports() {
 
 async function buildReport(kind) {
   const [workouts, sets, nutrition, activity, sleep, body, health] = await Promise.all([
-    store.all('workouts'), store.all('workout_sets'), store.all('nutrition_entries'), store.all('daily_activity'),
+    store.all('workouts'), store.all('workout_sets'), store.all('nutrition_entries'), liveActivity(),
     store.all('sleep_records'), store.all('body_measurements'), store.all('health_records'),
   ]);
   const days = kind === 'daily' ? 1 : kind === 'weekly' ? 7 : 30;
