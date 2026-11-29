@@ -1,0 +1,34 @@
+globalThis.localStorage = { _d: {}, getItem(k){ return this._d[k] ?? null; }, setItem(k,v){ this._d[k]=String(v); }, removeItem(k){ delete this._d[k]; } };
+// node provides navigator
+globalThis.window = { addEventListener(){}, scrollTo(){}, location:{hash:''} };
+globalThis.document = { documentElement:{}, body:{classList:{toggle(){}}}, querySelector(){return null;}, querySelectorAll(){return [];}, addEventListener(){}, dispatchEvent(){} };
+globalThis.CustomEvent = class { constructor(t,o){ this.type=t; this.detail=o?.detail; } };
+const core = await import('../public/js/core.js');
+let pass = 0, fail = 0;
+const eq = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) pass++; else { fail++; console.log('FAIL', name, 'got', got, 'want', want); }
+};
+eq('epley 100x5', core.epley(100, 5), 116.7);
+eq('epley 1 rep', core.epley(120, 1), 120);
+eq('epley zero', core.epley(0, 5), 0);
+eq('setVolume', core.setVolume({ weight: 40, reps: 10 }), 400);
+eq('setVolume skipped', core.setVolume({ weight: 40, reps: 10, done: false }), 0);
+eq('sum', core.sum([{ v: 1 }, { v: 2 }], (x) => x.v), 3);
+eq('avg empty', core.avg([]), 0);
+eq('round', core.round(1.2345, 2), 1.23);
+eq('dayKey shape', /^\d{4}-\d{2}-\d{2}$/.test(core.dayKey(new Date(2026, 10, 29))), true);
+eq('daysBetween', core.daysBetween('2026-11-01', '2026-11-29'), 28);
+eq('seed count', core.seedExercises().length, core.SEED_EXERCISES.length);
+eq('seed ids unique', new Set(core.seedExercises().map((e) => e.id)).size, core.SEED_EXERCISES.length);
+eq('muscle groups', core.MUSCLE_GROUPS.length, 12);
+eq('line chart svg', core.lineChart([{ label: 'a', v: 1 }, { label: 'b', v: 2 }]).startsWith('<svg'), true);
+eq('line chart empty', core.lineChart([]).startsWith(String.fromCharCode(60)+"p class=\"muted"), true);
+eq('bar chart svg', core.barChart([{ label: 'a', v: 3 }]).startsWith('<svg'), true);
+eq('donut svg', core.donut([{ v: 1 }, { v: 2 }]).startsWith('<svg'), true);
+eq('escapeHtml', core.escapeHtml('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
+eq('collections has workouts', core.COLLECTIONS.includes('workouts'), true);
+eq('t en', (core.state.lang = 'en', core.t('nav.dashboard')), 'Dashboard');
+eq('t ar', (core.state.lang = 'ar', core.t('nav.dashboard')), 'الرئيسية');
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
