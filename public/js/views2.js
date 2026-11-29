@@ -4,6 +4,7 @@ import {
   dayKey, parseDay, addDays, startOfWeek, daysBetween, fmtDate, fmtDateShort, epley, setVolume,
   card, statCard, toast, modal, confirmDialog, lineChart, barChart, donut, MUSCLE_GROUPS,
 } from './core.js';
+import { hcSupported, syncHC } from './hc.js';
 
 const mgName = (id) => { const g = MUSCLE_GROUPS.find((m) => m.id === id); return g ? (state.lang === 'ar' ? g.name_ar : g.name_en) : id; };
 const today = () => dayKey();
@@ -89,10 +90,11 @@ function openMealForm() {
 
 /* ============================================================ ACTIVITY */
 async function viewActivity() {
-  const rows = (await store.all('daily_activity')).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const rows = (await store.all('daily_activity')).filter((r) => !r.superseded_by).sort((a, b) => (a.date < b.date ? 1 : -1));
   const recent = last(rows, 14).reverse();
   const t0 = rows.find((r) => r.date === today()) || {};
-  return `<div class="grid cols-4">
+  const hcBar = hcSupported() ? `<div class="card" style="margin-bottom:14px"><div class="row"><div><b>Health Connect</b><div class="muted small" id="hc-status">${state.lang === 'ar' ? 'الخطوات والسعرات من تليفونك' : 'Steps and active calories from your phone'}${localStorage.getItem('fos_hc_last') ? ' · ' + new Date(+localStorage.getItem('fos_hc_last')).toLocaleString() : ''}</div></div><span class="spacer"></span><button class="btn primary small" id="hc-sync">${state.lang === 'ar' ? 'مزامنة الآن' : 'Sync now'}</button></div></div>` : '';
+  return hcBar + `<div class="grid cols-4">
       ${statCard(t('dash.steps'), num(t0.steps))}
       ${statCard(t('dash.distance'), `${num(t0.distance_km, 2)} km`)}
       ${statCard(t('dash.active'), num(t0.active_minutes))}
@@ -575,6 +577,15 @@ document.addEventListener('click', async (e) => {
   const del = (attr) => el.closest(`[${attr}]`)?.getAttribute(attr);
   if (el.id === 'add-meal') openMealForm();
   if (el.id === 'add-activity') openActivityForm();
+  if (el.id === 'hc-sync') {
+    const ar = state.lang === 'ar'; el.disabled = true;
+    const r = await syncHC({ days: 30, ask: true }); el.disabled = false;
+    const msg = r.ok ? (ar ? `تمت المزامنة (${r.days} يوم)` : `Synced ${r.days} days`)
+      : r.reason === 'NotInstalled' ? (ar ? 'ثبّت تطبيق Health Connect من متجر جوجل (مجاني) ثم جرّب' : 'Install the Health Connect app (free) then retry')
+      : r.reason === 'NotSupported' ? (ar ? 'جهازك لا يدعم Health Connect' : 'This device does not support Health Connect')
+      : r.reason === 'denied' ? (ar ? 'لم تُمنح الصلاحية' : 'Permission not granted') : (ar ? 'تعذرت المزامنة: ' : 'Sync failed: ') + (r.error || r.reason);
+    toast(msg); if (r.ok) render();
+  }
   if (el.id === 'add-sleep') openSleepForm();
   if (el.id === 'add-body') openBodyForm();
   if (el.id === 'add-health') openHealthForm();

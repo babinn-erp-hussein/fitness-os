@@ -183,10 +183,10 @@ async function viewDashboard() {
   const setsPrevIds = new Set(wPrev.map((w) => w.id));
   const setsPrev = sets.filter((s) => setsPrevIds.has(s.workout_id));
   const volume = sum(setsIn, setVolume), volumePrev = sum(setsPrev, setVolume);
-  const actIn = inRange(activity, days), actPrev = prevRange(activity, days);
+  const activityAll = activity; const actIn = inRange(activity.filter((a) => !a.superseded_by), days), actPrev = prevRange(activity.filter((a) => !a.superseded_by), days);
   const nutIn = inRange(nutrition, days), nutPrev = prevRange(nutrition, days);
   const sleepIn = inRange(sleep, days, 'date'), sleepPrev = prevRange(sleep, days, 'date');
-  const todayAct = activity.find((a) => a.date === dayKey()) || {};
+  const todayAct = activity.find((a) => a.date === dayKey() && !a.superseded_by) || {};
   const todayNut = nutrition.filter((n) => n.date === dayKey());
   const lastWeight = [...body].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const lastHealth = [...health].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 4);
@@ -526,3 +526,10 @@ function openExerciseForm() {
 }
 
 boot();
+
+/* Android app: pull steps and calories from Health Connect on launch (silent, only if already permitted) */
+import('./hc.js').then(async (m) => {
+  if (!m.hcSupported()) return;
+  const r = await m.syncHC({ days: 7, ask: false });
+  if (r.ok) { try { render(); } catch (e) { /* ignore */ } }
+}).catch(() => {});

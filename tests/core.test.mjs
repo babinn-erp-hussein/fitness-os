@@ -30,5 +30,17 @@ eq('escapeHtml', core.escapeHtml('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt
 eq('collections has workouts', core.COLLECTIONS.includes('workouts'), true);
 eq('t en', (core.state.lang = 'en', core.t('nav.dashboard')), 'Dashboard');
 eq('t ar', (core.state.lang = 'ar', core.t('nav.dashboard')), 'الرئيسية');
+
+const hc = await import('../public/js/hc.js');
+{
+  const mk = (id, o, count, h) => ({ type: 'Steps', startTime: `2026-11-28T${h}:00:00.000Z`, endTime: `2026-11-28T${h}:30:00.000Z`, count, metadata: { id, dataOrigin: o } });
+  const steps = [mk('a1','com.google.android.apps.fitness',3000,'08'), mk('a2','com.google.android.apps.fitness',2000,'10'), mk('a1','com.google.android.apps.fitness',3000,'08'), mk('w1','com.sec.android.app.shealth',4000,'08')];
+  const cals = [{ type:'ActiveCaloriesBurned', startTime:'2026-11-28T09:00:00.000Z', energy:{unit:'kilocalories',value:150.4}, metadata:{id:'c1',dataOrigin:'com.google.android.apps.fitness'} }, { type:'ActiveCaloriesBurned', startTime:'2026-11-28T11:00:00.000Z', energy:{unit:'calories',value:50000}, metadata:{id:'c2',dataOrigin:'com.google.android.apps.fitness'} }];
+  const r = hc.aggregateHC(steps, cals)['2026-11-28'];
+  eq('hc steps: best source, no cross-source sum, no dup id', r.steps, 5000);
+  eq('hc source', r.stepsSource, 'com.google.android.apps.fitness');
+  eq('hc kcal converts cal->kcal', r.kcal, 200);
+  eq('hc other source noted', r.others, ['com.sec.android.app.shealth']);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
